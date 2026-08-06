@@ -1,0 +1,181 @@
+<#
+    WORKLOAD ROUTER — decides which machine a program should START on, then starts it there.
+
+    ============================ READ THIS FIRST ============================
+    This does NOT migrate running processes, and it does NOT pool RAM. Neither is possible on
+    Windows. A process is bound to its machine's memory, handles, and GPU context for life.
+
+    What this actually does:
+      * measures live pressure (RAM / CPU / GPU) on BOTH machines
+      * applies a per-program policy to pick a host
+      * launches the program there — including GUI apps in the desktop's interactive session
+      * tells you honestly when the answer is "start it locally anyway"
+    =========================================================================
+
+    Setup once:   .\04-workload-router.ps1 -Setup
+    See state:    .\04-workload-router.ps1 -Status
+    Launch:       .\04-workload-router.ps1 -Run qbittorrent
+    Explain:      .\04-workload-router.ps1 -Run handbrake -WhatIf
+#>
+[CmdletBinding()]
+param(
+    [string] $Desktop      = 'DESKTOP-SERVICES',
+    [string] $Run,
+    [switch] $Status,
+    [switch] $Setup,
+    [switch] $WhatIf,
+    [int]    $RamPressurePct = 80,   # laptop RAM % that counts as "busy"
+    [int]    $CpuPressurePct = 70,
+    [int]    $GpuBusyPct     = 40    # above this, assume gaming/GPU work — offload aggressively
+)
+
+$ErrorActionPreference = 'Stop'
+$CredPath = "$PSScriptRoot\.desktop-cred.xml"
+
+# ---------------------------------------------------------------- program catalog
+# Policy:
+#   Laptop         always local  — GPU-bound, latency-sensitive, or you're watching it
+#   Desktop        always remote — always-on services, nobody watches them
+#   PreferDesktop  remote IF the laptop is under pressure, else local
+#   PreferLaptop   local unless the laptop is under pressure
+$Catalog = @(
+    @{ Key='qbittorrent'; Policy='Desktop';       Exe='C:\Program Files\qBittorrent\qbittorrent.exe';       Gui=$true  }
+    @{ Key='jellyfin';    Policy='Desktop';       Exe='C:\Program Files\Jellyfin\Server\jellyfin.exe';      Gui=$false }
+    @{ Key='syncthing';   Policy='Desktop';       Exe='C:\Program Files\Syncthing\syncthing.exe';           Gui=$false }
+    @{ Key='mcserver';    Policy='Desktop';       Exe='C:\Servers\neoforge-1.21.1\run.bat';                 Gui=$false }
+    @{ Key='handbrake';   Policy='PreferDesktop'; Exe='C:\Program Files\HandBrake\HandBrake.exe';           Gui=$true  }
+    @{ Key='ffmpeg';      Policy='PreferDesktop'; Exe='ffmpeg.exe';                                          Gui=$false }
+    @{ Key='blender';     Policy='Laptop';        Exe='C:\Program Files\Blender Foundation\Blender\blender.exe'; Gui=$true }
+    @{ Key='vscode';      Policy='Laptop';        Exe="$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe";   Gui=$true }
+)
+
+# ---------------------------------------------------------------- pressure probes
+function Get-Pressure {
+    $os     = Get-CimInstance Win32_OperatingSystem
+    $ramPct = [math]::Round(($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) / $os.TotalVisibleMemorySize * 100, 1)
+    $cpuPct = [math]::Round((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average, 1)
+    $gpuPct = $null
+    try {
+        $smi = & nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>$null
+        if ($smi) { $gpuPct = [int]($smi | Select-Object -First 1) }
+    } catch { }
+    [pscustomobject]@{
+        Host   = $env:COMPUTERNAME
+        RamPct = $ramPct
+        RamFreeGB = [math]::Round($os.FreePhysicalMemory/1MB, 1)
+        CpuPct = $cpuPct
+        GpuPct = $gpuPct
+    }
+}
+
+function Get-DesktopCred {
+    if (-not (Test-Path $CredPath)) { throw "No stored credential. Run -Setup first." }
+    Import-Clixml $CredPath        # DPAPI: only decryptable by this user on this machine
+}
+
+function Get-RemotePressure {
+    param($Cred)
+    try {
+        Invoke-Command -ComputerName $Desktop -Credential $Cred -ScriptBlock ${function:Get-Pressure} -ErrorAction Stop
+    } catch {
+        Write-Verbose "remote probe failed: $_"
+        $null
+    }
+}
+
+# ---------------------------------------------------------------- setup
+if ($Setup) {
+    Write-Host "`n=== Workload router setup ===`n" -ForegroundColor Cyan
+    Write-Host "On the DESKTOP, run this once (elevated):" -ForegroundColor Yellow
+    Write-Host "    Enable-PSRemoting -Force`n"
+    Write-Host "Now configuring this laptop..." -ForegroundColor Cyan
+
+    $cur = (Get-Item WSMan:\localhost\Client\TrustedHosts).Value
+    if ($cur -notlike "*$Desktop*") {
+        $new = if ($cur) { "$cur,$Desktop" } else { $Desktop }
+        Set-Item WSMan:\localhost\Client\TrustedHosts -Value $new -Force
+        Write-Host "  TrustedHosts -> $new"
+    } else { Write-Host "  TrustedHosts already contains $Desktop" }
+
+    Write-Host "`nEnter the DESKTOP's Windows account (used to launch things remotely):"
+    Get-Credential -Message "Desktop account for $Desktop" | Export-Clixml $CredPath
+    Write-Host "  credential saved (DPAPI-encrypted, this user only): $CredPath" -ForegroundColor Green
+
+    Write-Host "`nTesting connection..." -ForegroundColor Cyan
+    $p = Get-RemotePressure -Cred (Get-DesktopCred)
+    if ($p) { Write-Host "  OK — $($p.Host): RAM $($p.RamPct)%  CPU $($p.CpuPct)%" -ForegroundColor Green }
+    else    { Write-Host "  FAILED — is the desktop on and Enable-PSRemoting done?" -ForegroundColor Red }
+    return
+}
+
+# ---------------------------------------------------------------- status
+$local = Get-Pressure
+if ($Status) {
+    Write-Host "`n=== Machine pressure ===`n" -ForegroundColor Cyan
+    $remote = if (Test-Path $CredPath) { Get-RemotePressure -Cred (Get-DesktopCred) } else { $null }
+    @($local, $remote) | Where-Object { $_ } | Format-Table `
+        Host, @{n='RAM%';e={$_.RamPct}}, @{n='FreeGB';e={$_.RamFreeGB}},
+        @{n='CPU%';e={$_.CpuPct}}, @{n='GPU%';e={if($null -ne $_.GpuPct){$_.GpuPct}else{'n/a'}}} -AutoSize
+    if (-not $remote) { Write-Host "Desktop unreachable — everything routes locally.`n" -ForegroundColor Yellow }
+
+    $busy = ($local.RamPct -ge $RamPressurePct) -or ($local.CpuPct -ge $CpuPressurePct) -or
+            ($null -ne $local.GpuPct -and $local.GpuPct -ge $GpuBusyPct)
+    Write-Host ("Laptop is currently: {0}`n" -f $(if($busy){'BUSY — offload what you can'}else{'relaxed — run things locally'})) `
+        -ForegroundColor $(if($busy){'Yellow'}else{'Green'})
+    return
+}
+
+if (-not $Run) { Write-Host "Nothing to do. Use -Status, -Setup, or -Run <key>." -ForegroundColor Yellow
+                 Write-Host "Known: $(($Catalog.Key) -join ', ')"; return }
+
+# ---------------------------------------------------------------- placement
+$item = $Catalog | Where-Object Key -eq $Run | Select-Object -First 1
+if (-not $item) { throw "Unknown program '$Run'. Known: $(($Catalog.Key) -join ', ')" }
+
+$busy = ($local.RamPct -ge $RamPressurePct) -or ($local.CpuPct -ge $CpuPressurePct) -or
+        ($null -ne $local.GpuPct -and $local.GpuPct -ge $GpuBusyPct)
+
+$target, $why = switch ($item.Policy) {
+    'Laptop'        { 'Laptop',  'policy: always local (GPU/latency-bound)' }
+    'Desktop'       { 'Desktop', 'policy: always remote (always-on service)' }
+    'PreferDesktop' { if ($busy) { 'Desktop','laptop under pressure' } else { 'Laptop','laptop is free, local is faster' } }
+    'PreferLaptop'  { if ($busy) { 'Desktop','laptop under pressure' } else { 'Laptop','policy: prefer local' } }
+}
+
+# The desktop is strictly slower. Sending work there is only ever about keeping the laptop free.
+if ($target -eq 'Desktop' -and -not (Test-Path $CredPath)) { $target,$why = 'Laptop','no desktop credential — run -Setup' }
+
+Write-Host "`n$($item.Key): -> $target  ($why)" -ForegroundColor Cyan
+Write-Host ("  laptop RAM {0}%  CPU {1}%  GPU {2}" -f $local.RamPct, $local.CpuPct,
+            $(if($null -ne $local.GpuPct){"$($local.GpuPct)%"}else{'n/a'}))
+
+if ($WhatIf) { Write-Host "  (WhatIf — not launching)`n" -ForegroundColor Yellow; return }
+
+# ---------------------------------------------------------------- launch
+if ($target -eq 'Laptop') {
+    if (-not (Test-Path $item.Exe)) { throw "Not found locally: $($item.Exe)" }
+    Start-Process $item.Exe
+    Write-Host "  started locally`n" -ForegroundColor Green
+    return
+}
+
+$cred = Get-DesktopCred
+if ($item.Gui) {
+    # PS Remoting runs in session 0, so a GUI app launched via Invoke-Command is INVISIBLE on the
+    # desktop's screen. Registering an interactive scheduled task and firing it is the way to get a
+    # window onto the desktop's actual desktop.
+    Invoke-Command -ComputerName $Desktop -Credential $cred -ArgumentList $item.Exe, $item.Key -ScriptBlock {
+        param($exe, $key)
+        $name = "router-$key"
+        schtasks /create /tn $name /tr "`"$exe`"" /sc once /st 00:00 /it /f /rl LIMITED | Out-Null
+        schtasks /run /tn $name | Out-Null
+        Start-Sleep -Seconds 2
+        schtasks /delete /tn $name /f | Out-Null
+    }
+    Write-Host "  started on $Desktop in its interactive session`n" -ForegroundColor Green
+} else {
+    Invoke-Command -ComputerName $Desktop -Credential $cred -ArgumentList $item.Exe -ScriptBlock {
+        param($exe); Start-Process $exe -WindowStyle Hidden
+    }
+    Write-Host "  started on $Desktop (headless)`n" -ForegroundColor Green
+}
