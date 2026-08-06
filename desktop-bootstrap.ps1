@@ -33,7 +33,7 @@
 [CmdletBinding()]
 param(
     # Names match 02-desktop-services.ps1's switches. 'None' = provision only.
-    [ValidateSet('All','None','Syncthing','QBit','Jellyfin','MinecraftServer','Chrome','Git')]
+    [ValidateSet('All','None','Syncthing','QBit','Jellyfin','MinecraftServer','Chrome','Git','DevApps','VisualStudio')]
     [string[]] $Services = @('All'),
 
     [switch] $NoReboot,

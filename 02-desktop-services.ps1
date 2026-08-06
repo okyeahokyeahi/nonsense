@@ -24,6 +24,12 @@ param(
     #   winget install --id Git.Git -e --silent --accept-package-agreements --accept-source-agreements
     # This switch is here so a rebuild of this box does not hit the same wall.
     [switch] $Git,
+    # The rest of the offload set: Discord, VS Code, Claude. Light enough to
+    # install unattended, so -All includes them.
+    [switch] $DevApps,
+    # Visual Studio 2022 Community is tens of GB and takes a long time, so it
+    # is deliberately NOT part of -All. Ask for it explicitly.
+    [switch] $VisualStudio,
     [switch] $All,
     [string] $ShareRoot     = 'C:\Shares',
     [string] $MCDir         = 'C:\Servers\neoforge-1.21.1',
@@ -37,8 +43,10 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
         ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw "Run this elevated."
 }
-if ($All) { $Syncthing = $QBit = $Jellyfin = $MinecraftServer = $Chrome = $Git = $true }
-$any = $Syncthing -or $QBit -or $Jellyfin -or $MinecraftServer -or $Chrome -or $Git
+# NOTE: -All deliberately excludes -VisualStudio; see the param block.
+if ($All) { $Syncthing = $QBit = $Jellyfin = $MinecraftServer = $Chrome = $Git = $DevApps = $true }
+$any = $Syncthing -or $QBit -or $Jellyfin -or $MinecraftServer -or $Chrome -or $Git -or
+       $DevApps -or $VisualStudio
 
 if (-not $any) {
     Write-Host @"
@@ -51,7 +59,9 @@ DRY RUN - nothing will be installed. Pass switches to actually install.
   -MinecraftServer   Temurin JDK 21 + NeoForge $NeoForgeVer on :25565
   -Chrome            Google Chrome - the offload target for gaming sessions
   -Git               Git for Windows (needed to clone this repo here at all)
-  -All               everything above
+  -DevApps           Discord + VS Code + Claude
+  -VisualStudio      Visual Studio 2022 Community (tens of GB - NOT in -All)
+  -All               everything above EXCEPT -VisualStudio
 
 "@ -ForegroundColor Cyan
     return
@@ -138,6 +148,21 @@ if ($Chrome) {
     Install-App -Id 'Google.Chrome' -Label 'Google Chrome (offload target)'
     Write-Host "  launch it from the laptop with: .\04-workload-router.ps1 -Run chrome" -ForegroundColor Yellow
     Write-Host "  this box must be LOGGED IN for that to put a window on screen." -ForegroundColor Yellow
+}
+
+if ($DevApps) {
+    Install-App -Id 'Discord.Discord'            -Label 'Discord'
+    Install-App -Id 'Microsoft.VisualStudioCode' -Label 'VS Code'
+    # If this ID ever misses, find the current one with: winget search claude
+    Install-App -Id 'Anthropic.Claude'           -Label 'Claude'
+}
+
+if ($VisualStudio) {
+    Write-Host "`n--- Visual Studio 2022 Community ---" -ForegroundColor Cyan
+    Write-Host "  This is a very large download and can take well over an hour." -ForegroundColor Yellow
+    Install-App -Id 'Microsoft.VisualStudio.2022.Community' -Label 'Visual Studio 2022 Community'
+    Write-Host "  Workloads are NOT selected by winget - open the Visual Studio Installer" -ForegroundColor Yellow
+    Write-Host "  afterwards and pick what you actually need." -ForegroundColor Yellow
 }
 
 if ($MinecraftServer) {

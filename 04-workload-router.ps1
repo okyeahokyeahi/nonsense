@@ -60,8 +60,25 @@ $Catalog = @(
     @{ Key='handbrake';   Policy='PreferDesktop'; Exe='C:\Program Files\HandBrake\HandBrake.exe';           Gui=$true  }
     @{ Key='ffmpeg';      Policy='PreferDesktop'; Exe='ffmpeg.exe';                                          Gui=$false }
     @{ Key='blender';     Policy='Laptop';        Exe='C:\Program Files\Blender Foundation\Blender\blender.exe'; Gui=$true }
-    @{ Key='vscode';      Policy='Laptop';        Exe="$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe";   Gui=$true }
+
+    # ---- offload workstation set: these run on the DESKTOP to spare the laptop ----
+    # Discord cannot be launched by its own exe: the stable path is Update.exe with
+    # --processStart, because the real binary lives in a versioned app-<n> folder
+    # that changes on every update.
+    @{ Key='discord';     Policy='Desktop';       Exe="$env:LOCALAPPDATA\Discord\Update.exe"; Args='--processStart Discord.exe'; Gui=$true }
+    # Moved from 'Laptop' to 'Desktop': coding now happens on the desktop so the
+    # laptop stays free. Note this contradicts the README's original routing table.
+    @{ Key='vscode';      Policy='Desktop';       Exe="$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe";   Gui=$true }
+    @{ Key='vs2022';      Policy='Desktop';       Exe='C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\devenv.exe'; Gui=$true }
+    # Claude desktop is not listed because its install path varies by installer
+    # version. Find it once (Get-ChildItem $env:LOCALAPPDATA -Filter 'claude*.exe'
+    # -Recurse -Depth 3) and add an entry in the same shape.
 )
+
+# CAVEAT on the $env:LOCALAPPDATA entries above: that variable expands on the
+# machine running THIS script (the laptop), but the path is used on the desktop.
+# It only resolves because both machines use the same account name. Rename either
+# user and these break - switch them to a literal C:\Users\<name>\... if you do.
 
 # ---------------------------------------------------------------- pressure probes
 function Get-Pressure {
@@ -187,7 +204,8 @@ if ($WhatIf) { Write-Host "  (WhatIf — not launching)`n" -ForegroundColor Yell
 # ---------------------------------------------------------------- launch
 if ($target -eq 'Laptop') {
     if (-not (Test-Path $item.Exe)) { throw "Not found locally: $($item.Exe)" }
-    Start-Process $item.Exe
+    if ($item.Args) { Start-Process $item.Exe -ArgumentList $item.Args }
+    else            { Start-Process $item.Exe }
     Write-Host "  started locally`n" -ForegroundColor Green
     return
 }
@@ -197,18 +215,23 @@ if ($item.Gui) {
     # PS Remoting runs in session 0, so a GUI app launched via Invoke-Command is INVISIBLE on the
     # desktop's screen. Registering an interactive scheduled task and firing it is the way to get a
     # window onto the desktop's actual desktop.
-    Invoke-Command -ComputerName $Desktop -Credential $cred -ArgumentList $item.Exe, $item.Key -ScriptBlock {
-        param($exe, $key)
+    Invoke-Command -ComputerName $Desktop -Credential $cred -ArgumentList $item.Exe, $item.Key, $item.Args -ScriptBlock {
+        param($exe, $key, $argline)
         $name = "router-$key"
-        schtasks /create /tn $name /tr "`"$exe`"" /sc once /st 00:00 /it /f /rl LIMITED | Out-Null
+        # /tr takes the whole command line, so arguments go inside it after the
+        # quoted exe path.
+        $tr = if ($argline) { "`"$exe`" $argline" } else { "`"$exe`"" }
+        schtasks /create /tn $name /tr $tr /sc once /st 00:00 /it /f /rl LIMITED | Out-Null
         schtasks /run /tn $name | Out-Null
         Start-Sleep -Seconds 2
         schtasks /delete /tn $name /f | Out-Null
     }
     Write-Host "  started on $Desktop in its interactive session`n" -ForegroundColor Green
 } else {
-    Invoke-Command -ComputerName $Desktop -Credential $cred -ArgumentList $item.Exe -ScriptBlock {
-        param($exe); Start-Process $exe -WindowStyle Hidden
+    Invoke-Command -ComputerName $Desktop -Credential $cred -ArgumentList $item.Exe, $item.Args -ScriptBlock {
+        param($exe, $argline)
+        if ($argline) { Start-Process $exe -ArgumentList $argline -WindowStyle Hidden }
+        else          { Start-Process $exe -WindowStyle Hidden }
     }
     Write-Host "  started on $Desktop (headless)`n" -ForegroundColor Green
 }
