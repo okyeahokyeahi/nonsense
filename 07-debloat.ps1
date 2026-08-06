@@ -202,13 +202,16 @@ $installed = Get-AppxPackage | Select-Object -ExpandProperty Name
 $present = $targets | Where-Object { $installed -contains $_ }
 $absent  = $targets | Where-Object { $installed -notcontains $_ }
 
+# Deliberately NO early return when nothing is installed. -AllUsers strips the
+# PROVISIONED copy and -DisableConsumerFeatures writes policy; neither depends on
+# what is installed for the current user. Returning here made a follow-up run
+# with those switches report "already clean" and do nothing at all.
 if (-not $present) {
-    Write-Host "  Nothing on the list is installed. Already clean." -ForegroundColor Green
-    try { Stop-Transcript | Out-Null } catch { }
-    return
+    Write-Host "  Nothing on the list is installed for this user." -ForegroundColor Green
+} else {
+    foreach ($p in $present) { Write-Host "  present : $p" }
 }
-foreach ($p in $present) { Write-Host "  present : $p" }
-if ($absent) { Write-Host "  ($($absent.Count) list entries not installed here)" -ForegroundColor DarkGray }
+if ($absent) { Write-Host "  ($($absent.Count) list entries not installed for this user)" -ForegroundColor DarkGray }
 
 # ---------------------------------------------------------------- dry run
 if (-not $Remove) {
@@ -230,8 +233,12 @@ Most of these reinstall from the Microsoft Store by name if you change your mind
 }
 
 # ---------------------------------------------------------------- remove
-Write-Host "`n=== Removing ===" -ForegroundColor Cyan
 $done = 0; $failed = 0
+if (-not $present) {
+    Write-Host "`n=== Removing: nothing installed for this user, skipping ===" -ForegroundColor DarkGray
+}
+else {
+Write-Host "`n=== Removing ===" -ForegroundColor Cyan
 foreach ($pkg in $present) {
     try {
         if ($AllUsers) {
@@ -246,6 +253,7 @@ foreach ($pkg in $present) {
         $failed++
     }
 }
+}
 
 # ---------------------------------------------------------------- provisioned
 if ($AllUsers) {
@@ -257,13 +265,18 @@ if ($AllUsers) {
     $pkgNames = $raw | Select-String '^PackageName\s*:\s*(.+)$' |
         ForEach-Object { $_.Matches[0].Groups[1].Value.Trim() }
 
-    foreach ($pkg in $present) {
+    # $targets, not $present: a package stays PROVISIONED - and so comes back for
+    # every new account - even after it has been removed for the current user.
+    # This is exactly the case you hit by removing first and adding -AllUsers after.
+    $deprovisioned = 0
+    foreach ($pkg in $targets) {
         foreach ($full in ($pkgNames | Where-Object { $_ -like "$pkg*" })) {
             & dism.exe /Online /Remove-ProvisionedAppxPackage /PackageName:$full | Out-Null
-            if ($LASTEXITCODE -eq 0) { Write-Host "  deprovisioned  $full" -ForegroundColor Green }
+            if ($LASTEXITCODE -eq 0) { Write-Host "  deprovisioned  $full" -ForegroundColor Green; $deprovisioned++ }
             else { Write-Host "  dism returned $LASTEXITCODE for $full" -ForegroundColor Yellow }
         }
     }
+    if ($deprovisioned -eq 0) { Write-Host "  nothing left provisioned from the list" -ForegroundColor DarkGray }
 }
 
 # ---------------------------------------------------------------- consumer features
