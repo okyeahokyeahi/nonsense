@@ -38,6 +38,13 @@ $CredPath = "$PSScriptRoot\.desktop-cred.xml"
 #   Desktop        always remote — always-on services, nobody watches them
 #   PreferDesktop  remote IF the laptop is under pressure, else local
 #   PreferLaptop   local unless the laptop is under pressure
+#   MostFreeRam    whichever machine has more FREE RAM right now
+#
+# MostFreeRam exists because "where is there memory" is a different question from
+# "is the laptop busy". A 60%-CPU laptop with 20 GB free is still the right host
+# for a memory-hungry job; the generic $busy check would wrongly evict it. Tag
+# high-memory work with this, and GPU/CPU-heavy work with 'Laptop'.
+# NOTE: it does a live remote probe, so it costs a WinRM round-trip per launch.
 $Catalog = @(
     @{ Key='qbittorrent'; Policy='Desktop';       Exe='C:\Program Files\qBittorrent\qbittorrent.exe';       Gui=$true  }
     @{ Key='jellyfin';    Policy='Desktop';       Exe='C:\Program Files\Jellyfin\Server\jellyfin.exe';      Gui=$false }
@@ -147,6 +154,18 @@ $target, $why = switch ($item.Policy) {
     'Desktop'       { 'Desktop', 'policy: always remote (always-on service)' }
     'PreferDesktop' { if ($busy) { 'Desktop','laptop under pressure' } else { 'Laptop','laptop is free, local is faster' } }
     'PreferLaptop'  { if ($busy) { 'Desktop','laptop under pressure' } else { 'Laptop','policy: prefer local' } }
+    'MostFreeRam'   {
+        # Compare actual free RAM on both machines. This is the one policy that
+        # cannot be decided from local state alone, so it pays for a live probe.
+        $r = if (Test-Path $CredPath) { Get-RemotePressure -Cred (Get-DesktopCred) } else { $null }
+        if (-not $r) {
+            'Laptop', 'desktop unreachable - nowhere else to put it'
+        } elseif ($r.RamFreeGB -gt $local.RamFreeGB) {
+            'Desktop', ('desktop has {0} GB free vs laptop {1} GB' -f $r.RamFreeGB, $local.RamFreeGB)
+        } else {
+            'Laptop',  ('laptop has {0} GB free vs desktop {1} GB' -f $local.RamFreeGB, $r.RamFreeGB)
+        }
+    }
 }
 
 # The desktop is strictly slower. Sending work there is only ever about keeping the laptop free.
