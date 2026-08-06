@@ -1,5 +1,5 @@
 <#
-    WORKLOAD ROUTER — decides which machine a program should START on, then starts it there.
+    WORKLOAD ROUTER - decides which machine a program should START on, then starts it there.
 
     ============================ READ THIS FIRST ============================
     This does NOT migrate running processes, and it does NOT pool RAM. Neither is possible on
@@ -8,7 +8,7 @@
     What this actually does:
       * measures live pressure (RAM / CPU / GPU) on BOTH machines
       * applies a per-program policy to pick a host
-      * launches the program there — including GUI apps in the desktop's interactive session
+      * launches the program there - including GUI apps in the desktop's interactive session
       * tells you honestly when the answer is "start it locally anyway"
     =========================================================================
 
@@ -26,7 +26,7 @@ param(
     [switch] $WhatIf,
     [int]    $RamPressurePct = 80,   # laptop RAM % that counts as "busy"
     [int]    $CpuPressurePct = 70,
-    [int]    $GpuBusyPct     = 40    # above this, assume gaming/GPU work — offload aggressively
+    [int]    $GpuBusyPct     = 40    # above this, assume gaming/GPU work - offload aggressively
 )
 
 $ErrorActionPreference = 'Stop'
@@ -34,8 +34,8 @@ $CredPath = "$PSScriptRoot\.desktop-cred.xml"
 
 # ---------------------------------------------------------------- program catalog
 # Policy:
-#   Laptop         always local  — GPU-bound, latency-sensitive, or you're watching it
-#   Desktop        always remote — always-on services, nobody watches them
+#   Laptop         always local  - GPU-bound, latency-sensitive, or you're watching it
+#   Desktop        always remote - always-on services, nobody watches them
 #   PreferDesktop  remote IF the laptop is under pressure, else local
 #   PreferLaptop   local unless the laptop is under pressure
 #   MostFreeRam    whichever machine has more FREE RAM right now
@@ -141,8 +141,8 @@ if ($Setup) {
 
     Write-Host "`nTesting connection..." -ForegroundColor Cyan
     $p = Get-RemotePressure -Cred (Get-DesktopCred)
-    if ($p) { Write-Host "  OK — $($p.Host): RAM $($p.RamPct)%  CPU $($p.CpuPct)%" -ForegroundColor Green }
-    else    { Write-Host "  FAILED — is the desktop on and Enable-PSRemoting done?" -ForegroundColor Red }
+    if ($p) { Write-Host "  OK - $($p.Host): RAM $($p.RamPct)%  CPU $($p.CpuPct)%" -ForegroundColor Green }
+    else    { Write-Host "  FAILED - is the desktop on and Enable-PSRemoting done?" -ForegroundColor Red }
     return
 }
 
@@ -154,11 +154,11 @@ if ($Status) {
     @($local, $remote) | Where-Object { $_ } | Format-Table `
         Host, @{n='RAM%';e={$_.RamPct}}, @{n='FreeGB';e={$_.RamFreeGB}},
         @{n='CPU%';e={$_.CpuPct}}, @{n='GPU%';e={if($null -ne $_.GpuPct){$_.GpuPct}else{'n/a'}}} -AutoSize
-    if (-not $remote) { Write-Host "Desktop unreachable — everything routes locally.`n" -ForegroundColor Yellow }
+    if (-not $remote) { Write-Host "Desktop unreachable - everything routes locally.`n" -ForegroundColor Yellow }
 
     $busy = ($local.RamPct -ge $RamPressurePct) -or ($local.CpuPct -ge $CpuPressurePct) -or
             ($null -ne $local.GpuPct -and $local.GpuPct -ge $GpuBusyPct)
-    Write-Host ("Laptop is currently: {0}`n" -f $(if($busy){'BUSY — offload what you can'}else{'relaxed — run things locally'})) `
+    Write-Host ("Laptop is currently: {0}`n" -f $(if($busy){'BUSY - offload what you can'}else{'relaxed - run things locally'})) `
         -ForegroundColor $(if($busy){'Yellow'}else{'Green'})
     return
 }
@@ -193,13 +193,13 @@ $target, $why = switch ($item.Policy) {
 }
 
 # The desktop is strictly slower. Sending work there is only ever about keeping the laptop free.
-if ($target -eq 'Desktop' -and -not (Test-Path $CredPath)) { $target,$why = 'Laptop','no desktop credential — run -Setup' }
+if ($target -eq 'Desktop' -and -not (Test-Path $CredPath)) { $target,$why = 'Laptop','no desktop credential - run -Setup' }
 
 Write-Host "`n$($item.Key): -> $target  ($why)" -ForegroundColor Cyan
 Write-Host ("  laptop RAM {0}%  CPU {1}%  GPU {2}" -f $local.RamPct, $local.CpuPct,
             $(if($null -ne $local.GpuPct){"$($local.GpuPct)%"}else{'n/a'}))
 
-if ($WhatIf) { Write-Host "  (WhatIf — not launching)`n" -ForegroundColor Yellow; return }
+if ($WhatIf) { Write-Host "  (WhatIf - not launching)`n" -ForegroundColor Yellow; return }
 
 # ---------------------------------------------------------------- launch
 if ($target -eq 'Laptop') {
