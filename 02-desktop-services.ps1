@@ -15,6 +15,15 @@ param(
     [switch] $QBit,
     [switch] $Jellyfin,
     [switch] $MinecraftServer,
+    # Not a service - an OFFLOAD app. Chrome is the RAM hog you want running
+    # here instead of on the laptop while it games. 04-workload-router.ps1
+    # launches it into this machine's interactive session.
+    [switch] $Chrome,
+    # Chicken-and-egg: you need git to clone the repo that contains this script.
+    # So for the FIRST run, install it by hand:
+    #   winget install --id Git.Git -e --silent --accept-package-agreements --accept-source-agreements
+    # This switch is here so a rebuild of this box does not hit the same wall.
+    [switch] $Git,
     [switch] $All,
     [string] $ShareRoot     = 'C:\Shares',
     [string] $MCDir         = 'C:\Servers\neoforge-1.21.1',
@@ -28,8 +37,8 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
         ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw "Run this elevated."
 }
-if ($All) { $Syncthing = $QBit = $Jellyfin = $MinecraftServer = $true }
-$any = $Syncthing -or $QBit -or $Jellyfin -or $MinecraftServer
+if ($All) { $Syncthing = $QBit = $Jellyfin = $MinecraftServer = $Chrome = $Git = $true }
+$any = $Syncthing -or $QBit -or $Jellyfin -or $MinecraftServer -or $Chrome -or $Git
 
 if (-not $any) {
     Write-Host @"
@@ -40,6 +49,8 @@ DRY RUN - nothing will be installed. Pass switches to actually install.
   -QBit              qBittorrent.qBittorrent      torrent client, WebUI on :8080
   -Jellyfin          Jellyfin.Server              media server on :8096
   -MinecraftServer   Temurin JDK 21 + NeoForge $NeoForgeVer on :25565
+  -Chrome            Google Chrome - the offload target for gaming sessions
+  -Git               Git for Windows (needed to clone this repo here at all)
   -All               everything above
 
 "@ -ForegroundColor Cyan
@@ -116,6 +127,17 @@ if ($Jellyfin) {
     Write-Host "  Library path: $ShareRoot\Media" -ForegroundColor Yellow
     Write-Host "  LEAVE HARDWARE TRANSCODING OFF - the GTX 770's NVENC is gen-1, H.264 only." -ForegroundColor Yellow
     Write-Host "  Aim for direct play; this CPU will crawl if it has to software-transcode." -ForegroundColor Yellow
+}
+
+if ($Git) {
+    Install-App -Id 'Git.Git' -Label 'Git for Windows'
+    Write-Host "  open a NEW shell before using git - PATH does not refresh in this one."
+}
+
+if ($Chrome) {
+    Install-App -Id 'Google.Chrome' -Label 'Google Chrome (offload target)'
+    Write-Host "  launch it from the laptop with: .\04-workload-router.ps1 -Run chrome" -ForegroundColor Yellow
+    Write-Host "  this box must be LOGGED IN for that to put a window on screen." -ForegroundColor Yellow
 }
 
 if ($MinecraftServer) {

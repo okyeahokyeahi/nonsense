@@ -50,6 +50,13 @@ $Catalog = @(
     @{ Key='jellyfin';    Policy='Desktop';       Exe='C:\Program Files\Jellyfin\Server\jellyfin.exe';      Gui=$false }
     @{ Key='syncthing';   Policy='Desktop';       Exe='C:\Program Files\Syncthing\syncthing.exe';           Gui=$false }
     @{ Key='mcserver';    Policy='Desktop';       Exe='C:\Servers\neoforge-1.21.1\run.bat';                 Gui=$false }
+    # 'Desktop', not 'PreferDesktop', deliberately. PreferDesktop decides from
+    # CURRENT pressure, and you open your browser BEFORE launching the game - at
+    # which point the GPU is idle, so it would route local and defeat the whole
+    # point. Pinning it here means the tabs are already on the other box by the
+    # time the game starts. Switch to 'PreferDesktop' if you would rather have it
+    # local whenever the laptop happens to be quiet.
+    @{ Key='chrome';      Policy='Desktop';       Exe='C:\Program Files\Google\Chrome\Application\chrome.exe'; Gui=$true }
     @{ Key='handbrake';   Policy='PreferDesktop'; Exe='C:\Program Files\HandBrake\HandBrake.exe';           Gui=$true  }
     @{ Key='ffmpeg';      Policy='PreferDesktop'; Exe='ffmpeg.exe';                                          Gui=$false }
     @{ Key='blender';     Policy='Laptop';        Exe='C:\Program Files\Blender Foundation\Blender\blender.exe'; Gui=$true }
