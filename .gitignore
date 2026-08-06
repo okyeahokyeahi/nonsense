@@ -1,0 +1,35 @@
+# Runtime artefacts written next to the scripts ($PSScriptRoot), never to be committed.
+
+# 04-workload-router.ps1 -Setup writes this. DPAPI-encrypted so it is useless on
+# another machine, but it is still a credential and has no business in git.
+.desktop-cred.xml
+
+# Transcripts and robocopy logs from 03-laptop-backup.ps1, 00b-split-wim.ps1,
+# desktop-bootstrap.ps1. They contain local paths and file inventories.
+*.log
+backup-*.log
+split-wim-*.log
+bootstrap-*.log
+
+# Windows installation media. The repo picked up an entire USB/ISO root once
+# already (see git history); these patterns stop a repeat.
+*.wim
+*.swm
+*.esd
+*.iso
+*.efi
+*.mui
+*.dll
+*.exe
+*.man
+*.cab
+bootmgr
+credits.htm
+credits.txt
+autorun.inf
+setupmedia.cfg
+
+# Windows/editor noise
+Thumbs.db
+desktop.ini
+*.swp

@@ -31,7 +31,33 @@ No usable `java` on PATH (only Java Auto Updater).
 
 ## Order of operations
 
+### Fast path — one command on the desktop
+
+```powershell
+# elevated, on the desktop, from this folder
+.\desktop-bootstrap.ps1
+```
+
+`desktop-bootstrap.ps1` runs `01` → reboot → `02` and resumes itself across the reboot with a
+logon scheduled task, so there is nothing to type after you start it. It ends by printing the
+short list of things that genuinely cannot be scripted (BIOS, Mouse Without Borders pairing,
+the qBittorrent and Jellyfin first-run wizards).
+
+The reboot is not optional: `01` renames the machine to `DESKTOP-SERVICES`, and every later
+reference — the SMB share paths, the router's `-ComputerName`, the laptop's backup target — is
+`\\DESKTOP-SERVICES\...`. Installing services before the rename settles points half of them at
+the old name. Use `-Services None` to provision only, or `-NoReboot` to stop before the restart.
+
+Everything is transcribed to `bootstrap-stage<N>-<timestamp>.log` next to the script, which
+matters on this box because the display is the part most likely to be broken.
+
+### Step by step
+
 1. **Windows onto the Samsung** (in progress) — DISM apply + `bcdboot`, then move the drive.
+   If installing from the unattended stick, `firstlogon.ps1` must sit in
+   `C:\Windows\Setup\Scripts\` — `autounattend.xml` invokes it by that path, and first logon
+   fails if it is missing. It only makes the box *reachable* (no sleep, Private profile, PS
+   Remoting); the real provisioning is still `01`.
 2. **`01-desktop-provision.ps1`** — elevated on the desktop. Static IP, no-sleep, SMB shares,
    firewall rules, rename. Reboot after.
 3. **BIOS: "Restore on AC Power Loss"** so it returns after an outage.
@@ -92,3 +118,19 @@ selectively and expect to trim.
   services script yourself on the desktop.
 - **The laptop's NVMe sits behind Intel VMD/RST.** Anything booting outside Windows sees no drives.
   Always clone/apply live from within Windows on that machine. See `ssd-migration-2026-08` notes.
+- **`winget` installs don't reach the session that ran them.** winget updates PATH in the registry,
+  but the running process keeps the environment block it started with — so `java` is still missing
+  in the same script that just installed the JDK. `02` now resolves `java.exe` explicitly instead
+  of trusting PATH.
+- **`Get-NetAdapter`'s `LinkSpeed` is a display string, not a number.** Sorting it descending ranks
+  `"100 Mbps"` above `"1 Gbps"`, so "pick the fastest adapter" picked the slowest. Sort on `Speed`
+  (uint64 bits/sec) instead.
+- **`pwsh.exe` is not on a stock Windows install.** A scheduled task pointing at a missing binary
+  registers without complaint and then fails silently every night — the worst failure mode a backup
+  can have. `03` resolves `pwsh` → `powershell` before registering.
+
+## Not committed here
+
+`autounattend.xml`'s password is redacted to `SET-A-PASSWORD-HERE`. Fill it in on a local copy
+only. An earlier commit on this repo's `claude/*` branch carried a real plaintext admin password
+while the repo was public — that value is burned and must not be reused.

@@ -136,7 +136,11 @@ try {
     Write-Host "  install.wim is $wimGB GB - splitting at ${SplitSizeMB} MB per chunk"
     Write-Host "  This reads and writes ~$wimGB GB over USB. Expect 10-40 minutes." -ForegroundColor Yellow
 
-    Split-WindowsImage -ImagePath $wim -SplitImagePath "$usb\sources\install.swm" -FileSize $SplitSizeMB | Out-Null
+    # Split-WindowsImage (the DISM PowerShell module) throws 'Class not registered' under
+    # PowerShell 7 and silently produces nothing - the same fault documented in
+    # 00b-split-wim.ps1. dism.exe is version-agnostic and always present, so use it here too.
+    & dism.exe /Split-Image /ImageFile:"$wim" /SWMFile:"$usb\sources\install.swm" /FileSize:$SplitSizeMB | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail "dism /Split-Image failed with exit code $LASTEXITCODE" }
 
     $chunks = Get-ChildItem "$usb\sources\install*.swm" | Sort-Object Name
     Write-Host "  produced $($chunks.Count) chunk(s):"

@@ -46,6 +46,49 @@ DRY RUN - nothing will be installed. Pass switches to actually install.
     return
 }
 
+# winget writes the new PATH to the registry, but THIS process keeps the environment block it
+# started with. So 'java' is still not on PATH in the same session that just installed the JDK -
+# which is why the NeoForge step used to fail immediately after a successful Temurin install.
+function Update-PathFromRegistry {
+    $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+    $user    = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $env:Path = (@($machine, $user) | Where-Object { $_ }) -join ';'
+}
+
+function Resolve-Java21 {
+    Update-PathFromRegistry
+
+    $candidates = @()
+    $onPath = Get-Command java.exe -ErrorAction SilentlyContinue
+    if ($onPath) { $candidates += $onPath.Source }
+    # Adoptium's default layout; covers the case where PATH still hasn't caught up.
+    foreach ($root in 'C:\Program Files\Eclipse Adoptium', 'C:\Program Files\Java') {
+        if (Test-Path $root) {
+            $candidates += Get-ChildItem $root -Directory -ErrorAction SilentlyContinue |
+                Where-Object Name -like '*21*' |
+                ForEach-Object { Join-Path $_.FullName 'bin\java.exe' }
+        }
+    }
+
+    foreach ($java in ($candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique)) {
+        # 'java -version' writes to STDERR, hence the redirect.
+        $out = (& $java -version 2>&1 | Out-String)
+
+        # Cover every shape this has ever printed:
+        #   openjdk version "21.0.5" 2024-10-15   -> 21   (the -version form)
+        #   java version "1.8.0_401"              ->  1   (Java 8 reports 1.8, correctly rejected)
+        #   openjdk 21 2023-09-19                 -> 21   (the --version form)
+        $major = $null
+        if     ($out -match 'version\s+"(\d+)') { $major = [int]$Matches[1] }
+        elseif ($out -match 'version\s+(\d+)')  { $major = [int]$Matches[1] }
+        elseif ($out -match '(?m)^\S+\s+(\d+)') { $major = [int]$Matches[1] }
+
+        if ($major -eq 21) { return $java }
+        Write-Host "  ignoring Java $(if ($null -ne $major) { $major } else { 'unknown' }) at $java (need 21)" -ForegroundColor DarkGray
+    }
+    return $null
+}
+
 function Install-App {
     param([string]$Id, [string]$Label)
     Write-Host "`n--- $Label ---" -ForegroundColor Cyan
@@ -91,10 +134,20 @@ if ($MinecraftServer) {
         if ($LASTEXITCODE -ne 0) { throw "NeoForge installer download failed ($LASTEXITCODE)" }
     } else { Write-Host "  installer already present" }
 
+    $java = Resolve-Java21
+    if (-not $java) {
+        throw @"
+Java 21 installed but not visible to this session, and no jdk-21 found under
+'C:\Program Files\Eclipse Adoptium'. Close this window, open a NEW elevated
+PowerShell, and re-run with -MinecraftServer. Everything above is already done.
+"@
+    }
+    Write-Host "  using java: $java" -ForegroundColor DarkGray
+
     Push-Location $MCDir
     try {
         Write-Host "  running installer (this takes a few minutes)..."
-        & java -jar $jar --installServer
+        & $java -jar $jar --installServer
         if ($LASTEXITCODE -ne 0) { throw "NeoForge installServer failed ($LASTEXITCODE)" }
         'eula=true' | Set-Content (Join-Path $MCDir 'eula.txt') -Encoding ascii
         @"

@@ -35,8 +35,13 @@ Write-Host "`n=== 2. Static IP ===" -ForegroundColor Cyan
 if ($SkipStaticIP) {
     Write-Host "  skipped (using DHCP reservation)"
 } else {
-    $if = Get-NetAdapter | Where-Object Status -eq 'Up' | Sort-Object LinkSpeed -Descending | Select-Object -First 1
-    Write-Host "  using adapter: $($if.Name)"
+    # LinkSpeed is a display STRING ('1 Gbps', '100 Mbps'), so sorting on it lexically ranks
+    # '100 Mbps' ABOVE '1 Gbps' and can pick the slow adapter. Speed is the uint64 bits/sec.
+    # -Physical also keeps virtual/loopback adapters out of the running.
+    $if = Get-NetAdapter -Physical | Where-Object Status -eq 'Up' |
+              Sort-Object -Property Speed -Descending | Select-Object -First 1
+    if (-not $if) { throw "No physical adapter is Up. Connect Ethernet before running this." }
+    Write-Host "  using adapter: $($if.Name) ($($if.LinkSpeed))"
     Get-NetIPAddress -InterfaceIndex $if.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue |
         Remove-NetIPAddress -Confirm:$false -ErrorAction SilentlyContinue
     Remove-NetRoute -InterfaceIndex $if.ifIndex -DestinationPrefix '0.0.0.0/0' -Confirm:$false -ErrorAction SilentlyContinue

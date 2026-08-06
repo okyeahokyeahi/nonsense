@@ -154,8 +154,11 @@
             <DisplayName>loebe</DisplayName>
             <Group>Administrators</Group>
             <Description>Services box admin</Description>
+            <!-- REDACTED. The previous value was committed to a PUBLIC repo and must be
+                 considered burned - change it on the box, do not reuse it. Fill this in on a
+                 local copy only; never commit a real password here. -->
             <Password>
-              <Value>2325n9cSrpMw</Value>
+              <Value>SET-A-PASSWORD-HERE</Value>
               <PlainText>true</PlainText>
             </Password>
           </LocalAccount>
@@ -165,8 +168,9 @@
       <AutoLogon>
         <Enabled>true</Enabled>
         <Username>loebe</Username>
+        <!-- REDACTED - must match the LocalAccount password above. -->
         <Password>
-          <Value>2325n9cSrpMw</Value>
+          <Value>SET-A-PASSWORD-HERE</Value>
           <PlainText>true</PlainText>
         </Password>
         <LogonCount>3</LogonCount>

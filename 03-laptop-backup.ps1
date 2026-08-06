@@ -31,7 +31,18 @@ $Sources = @(
 
 # ---------------------------------------------------------------- register mode
 if ($Register) {
-    $action  = New-ScheduledTaskAction -Execute 'pwsh.exe' `
+    # pwsh.exe (PowerShell 7) does NOT ship with Windows and isn't confirmed on the laptop.
+    # A task pointing at a missing executable registers happily and then fails silently every
+    # night at 03:00, which is the worst possible failure mode for a backup. Resolve a real host.
+    $hostExe = (Get-Command pwsh.exe -ErrorAction SilentlyContinue).Source
+    if (-not $hostExe) { $hostExe = (Get-Command powershell.exe -ErrorAction Stop).Source }
+    Write-Host "  task host: $hostExe"
+
+    # NOTE: this runs as the current user with an interactive logon type, so it only fires while
+    # you're logged in - -StartWhenAvailable makes it catch up at the next logon. That is
+    # deliberate: the job needs YOUR credentials to reach \\DESKTOP-SERVICES\Backups. Running it
+    # as SYSTEM would authenticate as the machine account and be denied by the share.
+    $action  = New-ScheduledTaskAction -Execute $hostExe `
                  -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
     $trigger = New-ScheduledTaskTrigger -Daily -At $RunAt
     # Don't fight the user for bandwidth/CPU, and don't fire if the desktop is unreachable anyway.

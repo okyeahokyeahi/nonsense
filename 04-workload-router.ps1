@@ -86,6 +86,13 @@ function Get-RemotePressure {
 # ---------------------------------------------------------------- setup
 if ($Setup) {
     Write-Host "`n=== Workload router setup ===`n" -ForegroundColor Cyan
+    # Writing WSMan:\localhost\Client\TrustedHosts is an admin-only operation. Without this
+    # check the script gets all the way to Set-Item and dies with 'Access is denied' AFTER
+    # you've already typed the desktop credential into Get-Credential.
+    if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+            ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw "-Setup must run elevated (it edits WSMan TrustedHosts). Re-run as administrator."
+    }
     Write-Host "On the DESKTOP, run this once (elevated):" -ForegroundColor Yellow
     Write-Host "    Enable-PSRemoting -Force`n"
     Write-Host "Now configuring this laptop..." -ForegroundColor Cyan
