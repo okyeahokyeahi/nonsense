@@ -13,7 +13,7 @@
 
     USAGE
         .\08-verify.ps1
-        .\08-verify.ps1 -Peer DESKTOP-SERVICES     # also test reaching the other box
+        .\08-verify.ps1 -Peer DESKTOP-SERVICE     # also test reaching the other box
         .\08-verify.ps1 -Peer 192.168.1.50
 #>
 [CmdletBinding()]
@@ -63,8 +63,8 @@ $isDesktop = $Role -eq 'Desktop'
 # ---------------------------------------------------------------- identity
 Write-Host "`n--- Identity and network ---" -ForegroundColor Cyan
 if ($isDesktop) {
-    $renamed = $env:COMPUTERNAME -eq 'DESKTOP-SERVICES'
-    Show 'named DESKTOP-SERVICES' $renamed $env:COMPUTERNAME `
+    $renamed = $env:COMPUTERNAME -eq 'DESKTOP-SERVICE'
+    Show 'named DESKTOP-SERVICE' $renamed $env:COMPUTERNAME `
          'Run 01-desktop-provision.ps1 here (renames + reboots)'
 } else {
     Write-Host "  [ -- ] rename check skipped (laptop keeps its own name)" -ForegroundColor DarkGray

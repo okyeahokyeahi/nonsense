@@ -18,7 +18,7 @@
     --------------
     01-desktop-provision.ps1 renames the machine, and a rename does not take
     effect until reboot. The SMB share paths, the router's -ComputerName, and
-    the laptop's backup target are all \\DESKTOP-SERVICES\..., so installing
+    the laptop's backup target are all \\DESKTOP-SERVICE\..., so installing
     services before the rename settles means half of them point at the old
     name. So: stage 1 provisions and reboots, stage 2 installs services.
 
@@ -176,7 +176,7 @@ Write-Host "  machine name before: $nameBefore"
 Say 'Running 01-desktop-provision.ps1'
 & $provision
 
-# 01 renames to DESKTOP-SERVICES; that needs a reboot to take effect. Ask the
+# 01 renames to DESKTOP-SERVICE; that needs a reboot to take effect. Ask the
 # registry rather than $env:COMPUTERNAME, which still shows the OLD name in
 # this already-started process.
 $pending = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\ComputerName\ComputerName' -Name ComputerName).ComputerName

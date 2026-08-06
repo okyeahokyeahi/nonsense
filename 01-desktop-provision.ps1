@@ -12,7 +12,7 @@ param(
     [string] $Gateway     = '192.168.1.1',       # matches the laptop's gateway
     [string] $DnsServer   = '192.168.1.1',
     [int]    $PrefixLen   = 24,
-    [string] $NewName     = 'DESKTOP-SERVICES',
+    [string] $NewName     = 'DESKTOP-SERVICE',
     [string] $ShareRoot   = 'C:\Shares',
     [switch] $SkipStaticIP                        # use if you set a DHCP reservation instead
 )
@@ -21,6 +21,19 @@ $ErrorActionPreference = 'Stop'
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
         ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw "Run this elevated (right-click > Run as administrator)."
+}
+
+# NetBIOS caps a computer name at 15 characters. This bit us for real: the
+# original default was 'DESKTOP-SERVICES' (16), Windows silently truncated it to
+# 'DESKTOP-SERVICE', and then every \\DESKTOP-SERVICES\... reference plus the
+# router's -Desktop default failed to resolve, with nothing anywhere saying why.
+# Fail loudly instead of shipping a name that will not survive the rename.
+if ($NewName.Length -gt 15) {
+    throw ("NewName '{0}' is {1} characters. NetBIOS caps at 15, so Windows will " +
+           "silently truncate it and every reference by name will break. Pick a shorter name." -f $NewName, $NewName.Length)
+}
+if ($NewName -notmatch '^[A-Za-z0-9-]+$') {
+    throw "NewName '$NewName' has characters NetBIOS will not accept. Use letters, digits and hyphens only."
 }
 
 Write-Host "`n=== 1. Power: never sleep ===" -ForegroundColor Cyan

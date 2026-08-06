@@ -43,9 +43,9 @@ logon scheduled task, so there is nothing to type after you start it. It ends by
 short list of things that genuinely cannot be scripted (BIOS, Mouse Without Borders pairing,
 the qBittorrent and Jellyfin first-run wizards).
 
-The reboot is not optional: `01` renames the machine to `DESKTOP-SERVICES`, and every later
+The reboot is not optional: `01` renames the machine to `DESKTOP-SERVICE`, and every later
 reference — the SMB share paths, the router's `-ComputerName`, the laptop's backup target — is
-`\\DESKTOP-SERVICES\...`. Installing services before the rename settles points half of them at
+`\\DESKTOP-SERVICE\...`. Installing services before the rename settles points half of them at
 the old name. Use `-Services None` to provision only, or `-NoReboot` to stop before the restart.
 
 Everything is transcribed to `bootstrap-stage<N>-<timestamp>.log` next to the script, which

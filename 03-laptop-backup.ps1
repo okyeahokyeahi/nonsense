@@ -13,7 +13,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $Target   = '\\DESKTOP-SERVICES\Backups',
+    [string] $Target   = '\\DESKTOP-SERVICE\Backups',
     [switch] $DryRun,                 # robocopy /L - lists actions, changes nothing
     [switch] $Register,               # create the scheduled task instead of running the backup
     [string] $RunAt    = '03:00'
@@ -40,7 +40,7 @@ if ($Register) {
 
     # NOTE: this runs as the current user with an interactive logon type, so it only fires while
     # you're logged in - -StartWhenAvailable makes it catch up at the next logon. That is
-    # deliberate: the job needs YOUR credentials to reach \\DESKTOP-SERVICES\Backups. Running it
+    # deliberate: the job needs YOUR credentials to reach \\DESKTOP-SERVICE\Backups. Running it
     # as SYSTEM would authenticate as the machine account and be denied by the share.
     $action  = New-ScheduledTaskAction -Execute $hostExe `
                  -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""

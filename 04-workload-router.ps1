@@ -19,7 +19,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $Desktop      = 'DESKTOP-SERVICES',
+    [string] $Desktop      = 'DESKTOP-SERVICE',
     [string] $Run,
     [switch] $Status,
     [switch] $Setup,
