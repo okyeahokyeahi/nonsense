@@ -29,6 +29,27 @@ No usable `java` on PATH (only Java Auto Updater).
 
 **Desktop** — no OS yet. Getting Windows 11 Home applied to the 477 GB Samsung.
 
+## Update — 2026-08-07 (as-built + backlog)
+
+The desktop is now installed and provisioned. Reality differs from the plan above in ways worth recording:
+
+- **Its name is `DESKTOP-SERVICE`, not `DESKTOP-SERVICES`.** NetBIOS caps computer names at 15 characters, so Windows silently truncated the 16-character name. Every reference by full name (`\\DESKTOP-SERVICE\...`, the router's `-Desktop` default) uses the 15-character form. `01-desktop-provision.ps1` now rejects any name over 15 characters up front.
+- **The desktop is currently on Wi-Fi (DHCP), not the wired static `192.168.1.50`.** Its Ethernet was unplugged, so the static config on that adapter was inactive and it fell back to a Wi-Fi DHCP address. This caused a long "machines can't see each other" debugging session — see the DHCP-reservation item below, which is the real fix.
+- **~73 Windows setup-media binaries were removed from the repo.** The initial upload accidentally included an entire installer USB root (`bootmgr`, `setup.exe`, migration DLLs, `credits.txt`, etc.). They are gone from the working tree; purging them from git *history* is a separate step (below).
+- **`11-desktop-autostart.ps1` added.** The always-on apps (Chrome, Discord, VS Code, qBittorrent) now start themselves at desktop sign-in via per-user logon tasks, and ARSO brings the box back to a signed-in session after planned restarts. This replaces reaching across the network with `04-workload-router.ps1` for these particular apps — that mechanism failed silently whenever nobody had signed in since the last reboot.
+
+### Hardening & robustness backlog (from a 10-lens review)
+
+Ordered by leverage. The first two were each independently surfaced by two separate reviewers.
+
+1. **DHCP reservation, not scripted static IP.** Bind the desktop's Ethernet MAC to a fixed address in the *router*, and delete the in-OS static-IP assignment. This removes the entire "adapter half-configured / silent Wi-Fi fallback to a different IP" failure class. `01` already has a `-SkipStaticIP` switch for exactly this.
+2. **Purge the leaked password from git history + enable push protection.** The working tree redacts it, but it still lives in commit `22cb551` in history (the value is rotated/inert, so this is hygiene, not an emergency). `git filter-repo` to strip it and the old media blobs, force-push, and turn on secret-scanning push protection manually (GitHub only auto-enables it on repos created after March 2024).
+3. **Autostart + ARSO over remote-launch** for the always-on GUI apps — implemented in `11-desktop-autostart.ps1`.
+4. **Immutable off-site backup.** Move `03`'s `robocopy /MIR` to Kopia or restic → Backblaze B2 with Object Lock (Compliance mode). Makes "a compromised laptop cannot destroy the backup" literally true; the ~4 GB dataset fits the free tier.
+5. **Deskflow instead of Mouse Without Borders.** The maintained successor to Input Leap/Barrier; pairs by a one-time certificate fingerprint instead of a typed high-entropy key — the exact failure mode that corrupted the account password during setup cannot occur.
+
+Longer-horizon: an N100 mini PC (~$130) beats the 2013 box on power (~$90/yr saved), driver support, and speed at these jobs, and pays for itself in ~14–19 months. Do **not** buy laptop RAM right now — DDR4 SO-DIMM prices spiked 3–4× in 2025–26, and the GTX 1650 is the gaming bottleneck anyway, not RAM.
+
 ## Order of operations
 
 ### Fast path — one command on the desktop
