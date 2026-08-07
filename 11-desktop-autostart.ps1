@@ -109,7 +109,9 @@ if ($Status) {
     }
 
     Write-Host "`n=== ARSO policy ===" -ForegroundColor Cyan
-    $w = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+    # Windows reads the ARSO policy value from Policies\System, NOT from the
+    # Winlogon key - confirmed against Microsoft's ARSO documentation.
+    $w = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
     $v = (Get-ItemProperty $w -Name DisableAutomaticRestartSignOn -ErrorAction SilentlyContinue).DisableAutomaticRestartSignOn
     if     ($null -eq $v)      { Write-Host "  not set (Windows default; usually enabled on client SKUs)" }
     elseif ($v -eq 0)          { Write-Host "  enabled (DisableAutomaticRestartSignOn = 0)" -ForegroundColor Green }
@@ -197,8 +199,13 @@ foreach ($p in $plan) {
 # ---------------------------------------------------------------- ARSO
 if ($doARSO) {
     if ($PSCmdlet.ShouldProcess('ARSO', 'Enable Automatic Restart Sign-On')) {
-        $w = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
-        # 0 = ARSO enabled. This is a policy value, not a stored password.
+        # ARSO is controlled by DisableAutomaticRestartSignOn under Policies\System
+        # (the Windows Logon Options group-policy location), NOT the Winlogon key -
+        # confirmed against Microsoft's ARSO docs. Writing it anywhere else is a
+        # dead value Windows never reads. 0 = enabled; it is a policy flag, not a
+        # stored password.
+        $w = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+        if (-not (Test-Path $w)) { New-Item -Path $w -Force | Out-Null }
         New-ItemProperty -Path $w -Name DisableAutomaticRestartSignOn -Value 0 -PropertyType DWord -Force | Out-Null
         Write-Host "`n  ARSO enabled (auto sign-in after planned restarts, then auto re-lock)" -ForegroundColor Green
         Write-Host "  Note: does NOT cover cold boot after power loss - sign in once by hand there." -ForegroundColor DarkGray
