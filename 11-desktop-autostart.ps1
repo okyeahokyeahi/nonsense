@@ -121,7 +121,8 @@ if ($Status) {
 
 # ---------------------------------------------------------------- remove
 if ($Remove) {
-    if (-not (Test-Admin)) { throw "Run elevated to remove scheduled tasks." }
+    # -WhatIf previews change nothing, so they must not demand elevation.
+    if (-not $WhatIfPreference -and -not (Test-Admin)) { throw "Run elevated to remove scheduled tasks." }
     $tasks = Get-ScheduledTask -TaskName "$TaskPrefix*" -ErrorAction SilentlyContinue
     if (-not $tasks) { Write-Host "Nothing to remove." -ForegroundColor Green; return }
     foreach ($t in $tasks) {
@@ -158,7 +159,7 @@ if (-not $Apply) {
     return
 }
 
-if (-not (Test-Admin)) { throw "Run elevated to register scheduled tasks and set ARSO." }
+if (-not $WhatIfPreference -and -not (Test-Admin)) { throw "Run elevated to register scheduled tasks and set ARSO." }
 
 # ---------------------------------------------------------------- apply
 Write-Host "`n=== Registering ===" -ForegroundColor Cyan
@@ -194,6 +195,20 @@ foreach ($p in $plan) {
         -Principal $principal -Settings $settings `
         -Description "Autostart $($p.Name) on the desktop at sign-in (11-desktop-autostart.ps1)" -Force | Out-Null
     Write-Host "  registered $taskName  (+$($p.Delay)s)" -ForegroundColor Green
+}
+
+# Prune stale autostart tasks for apps no longer installed, so a re-apply after
+# an uninstall is truly idempotent - otherwise an orphan task keeps firing at a
+# missing exe every logon and shows a failed launch.
+$desired  = $plan | ForEach-Object { "$TaskPrefix$($_.Name)" }
+$existing = Get-ScheduledTask -TaskName "$TaskPrefix*" -ErrorAction SilentlyContinue
+foreach ($t in $existing) {
+    if ($desired -notcontains $t.TaskName) {
+        if ($PSCmdlet.ShouldProcess($t.TaskName, 'Unregister stale autostart task')) {
+            Unregister-ScheduledTask -TaskName $t.TaskName -Confirm:$false
+            Write-Host "  pruned stale $($t.TaskName)" -ForegroundColor DarkYellow
+        }
+    }
 }
 
 # ---------------------------------------------------------------- ARSO
