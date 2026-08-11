@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Every component in this kit is authored against a black ground with
+   white-alpha strokes. Set it once here so a bare mount looks right. */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background-color: #000;
+  color: #fff;
+}

@@ -1,0 +1,20 @@
+# --- node / frontend -------------------------------------------------------
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# --- secrets ---------------------------------------------------------------
+# 04-workload-router.ps1 -Setup exports a PSCredential next to the script.
+# DPAPI-encrypted, but it still has no business in version control.
+.desktop-cred.xml
+
+# --- script runtime output -------------------------------------------------
+# 03-laptop-backup.ps1 and 00b-split-wim.ps1 write transcripts beside themselves;
+# the backup log enumerates every path it mirrors.
+backup-*.log
+split-wim-*.log
+
+# --- os --------------------------------------------------------------------
+.DS_Store
+Thumbs.db
