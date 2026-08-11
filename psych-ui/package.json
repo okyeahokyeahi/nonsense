@@ -1,0 +1,14 @@
+{
+  "name": "psych-ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "UI components for a singleplayer psychiatric-facility management game",
+  "peerDependencies": {
+    "framer-motion": "^13.1.0",
+    "lucide-react": "^0.400.0",
+    "react": "^18.2.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}
