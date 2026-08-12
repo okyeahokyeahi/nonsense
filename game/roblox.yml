@@ -1,0 +1,102 @@
+---
+# Local Roblox standard library for selene.
+#
+# selene normally generates this by downloading the Roblox API dump; this
+# container's egress proxy re-signs TLS and selene's HTTP client does not
+# trust the proxy CA, so the download fails. selene uses an existing
+# roblox.yml instead of downloading when one is present - this file.
+#
+# It is deliberately permissive (`any: true`): selene still runs full Luau
+# syntax checking, unused-variable analysis and undefined-global detection,
+# which is what we want from it. Behavioural verification of the instance
+# APIs happens in game/tests via lune, which executes the real code.
+base: lua51
+globals:
+  game:
+    any: true
+  script:
+    any: true
+  workspace:
+    any: true
+  plugin:
+    any: true
+  Instance:
+    any: true
+  Enum:
+    any: true
+  UDim:
+    any: true
+  UDim2:
+    any: true
+  Vector2:
+    any: true
+  Vector3:
+    any: true
+  CFrame:
+    any: true
+  Color3:
+    any: true
+  BrickColor:
+    any: true
+  Rect:
+    any: true
+  Region3:
+    any: true
+  Ray:
+    any: true
+  Font:
+    any: true
+  NumberRange:
+    any: true
+  NumberSequence:
+    any: true
+  NumberSequenceKeypoint:
+    any: true
+  ColorSequence:
+    any: true
+  ColorSequenceKeypoint:
+    any: true
+  TweenInfo:
+    any: true
+  PhysicalProperties:
+    any: true
+  task:
+    any: true
+  typeof:
+    any: true
+  tick:
+    any: true
+  warn:
+    any: true
+  time:
+    any: true
+  elapsedTime:
+    any: true
+  wait:
+    any: true
+  delay:
+    any: true
+  spawn:
+    any: true
+  UserSettings:
+    any: true
+  settings:
+    any: true
+  shared:
+    any: true
+  utf8:
+    any: true
+  bit32:
+    any: true
+  buffer:
+    any: true
+  vector:
+    any: true
+  DateTime:
+    any: true
+  debug:
+    any: true
+  gcinfo:
+    any: true
+  require:
+    any: true

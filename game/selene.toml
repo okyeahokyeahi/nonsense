@@ -1,0 +1,6 @@
+std = "roblox"
+
+[lints]
+# The UI builds instance trees whose locals mirror the web markup; shadowing
+# is deliberate in a few spots and the rest of the lint set stays strict.
+shadowing = "allow"

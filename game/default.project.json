@@ -1,0 +1,84 @@
+{
+  "name": "psych-ward",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "PsychShared": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "PsychServer": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "PsychClient": { "$path": "src/client" }
+      }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "Baseplate": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Locked": true,
+          "Size": [512, 20, 512],
+          "Position": [0, -10, 0],
+          "Color": [0.08, 0.08, 0.09],
+          "Material": "Slate",
+          "TopSurface": "Smooth",
+          "BottomSurface": "Smooth"
+        }
+      },
+      "SpawnLocation": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Size": [12, 1, 12],
+          "Position": [0, 0.5, 0],
+          "Neutral": true,
+          "TopSurface": "Smooth"
+        }
+      },
+      "Floor2": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [48, 1, 48],
+          "Position": [0, 13.5, -60],
+          "Color": [0.12, 0.13, 0.15],
+          "Material": "SmoothPlastic",
+          "TopSurface": "Smooth",
+          "BottomSurface": "Smooth"
+        }
+      },
+      "Floor3Acute": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [48, 1, 48],
+          "Position": [0, 27.5, -60],
+          "Color": [0.16, 0.1, 0.11],
+          "Material": "SmoothPlastic",
+          "TopSurface": "Smooth",
+          "BottomSurface": "Smooth"
+        }
+      },
+      "WardTruss": {
+        "$className": "TrussPart",
+        "$properties": {
+          "Anchored": true,
+          "Size": [2, 28, 2],
+          "Position": [25, 14, -60],
+          "Color": [0.3, 0.32, 0.35]
+        }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Brightness": 2,
+        "ClockTime": 14
+      }
+    }
+  }
+}

@@ -40,3 +40,8 @@ node_modules/
 dist/
 bundle.html
 .parcel-cache/
+
+# game/ is a Rojo project; built place files are artefacts, not source.
+*.rbxlx
+*.rbxl
+game/sourcemap.json
