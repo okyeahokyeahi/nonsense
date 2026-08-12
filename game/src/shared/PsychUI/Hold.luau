@@ -130,6 +130,13 @@ function Hold:begin()
 	self.fired = false
 	self.holding = true
 	self._phase = "holding"
+	-- A completed hold whose meter hasn't eased out yet must not refire
+	-- instantly on re-press. (The web version technically would, inside its
+	-- 180ms ease-out window - unreachable by human timing there, very
+	-- reachable in a game. Hold time encodes consequence; keep it earned.)
+	if self.progress >= 1 then
+		self.progress = 0
+	end
 	-- Resume from current progress, exactly like startedAt = now - p * holdMs.
 	self._elapsed = self.progress * self.durationMs
 	self._decayElapsed = nil

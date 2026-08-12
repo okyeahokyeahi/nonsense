@@ -124,9 +124,11 @@ function Create.tween(inst, props, spec)
 			return tween
 		end
 	end
-	for k, v in pairs(props) do
-		inst[k] = v
-	end
+	pcall(function()
+		for k, v in pairs(props) do
+			inst[k] = v
+		end
+	end)
 	return nil
 end
 

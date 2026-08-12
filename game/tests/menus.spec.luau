@@ -10,6 +10,8 @@
 ]]
 
 local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
+local Enum = roblox.Enum
 local H = require("./harness")
 local T = H.load("game/src")
 
@@ -17,6 +19,11 @@ local UI = T.PsychUI
 local Create, Tokens = UI.Create, T.Tokens
 
 local Menus = T.client:FindFirstChild("Menus")
+
+-- The handler registry is weak-keyed so production menus never leak; under
+-- lune, the GC collects unreferenced instance wrappers mid-mount and takes
+-- their handlers with them. Pin it strong for the suite's lifetime.
+setmetatable(Create.registry, {})
 
 local function mountMenu(name, overrides)
 	local M = T.require(Menus:FindFirstChild(name))
@@ -50,6 +57,19 @@ local function fireEverything(root)
 	for _, inst in ipairs(targets) do
 		Create.fire(inst, "Activated")
 	end
+	-- patient rows are hold rows: tap actions (hold=0) fire on mouse-down,
+	-- exactly like the web's pointerDown - Activated never fires them
+	for inst, events in pairs(Create.registry) do
+		if events.MouseButton1Down then
+			local ok, isDesc = pcall(function()
+				return inst:IsDescendantOf(root) or inst == root
+			end)
+			if ok and isDesc then
+				Create.fire(inst, "MouseButton1Down")
+				Create.fire(inst, "MouseButton1Up")
+			end
+		end
+	end
 	return #targets
 end
 
@@ -78,6 +98,16 @@ local TERMINALS = {
 
 for _, t in ipairs(TERMINALS) do
 	local expected = dottedIdsFrom("psych-ui/components/" .. t.file)
+	-- an id that prefixes another id is an EXPANDER row (admin's nested
+	-- children); the web toggles it open instead of acting - so does the port
+	for id in pairs(expected) do
+		for other in pairs(expected) do
+			if other ~= id and other:sub(1, #id + 1) == id .. "." then
+				expected[id] = nil
+				break
+			end
+		end
+	end
 	local _, handle, fired, props = mountMenu(t.module)
 	fireEverything(props.parent)
 
@@ -173,6 +203,20 @@ do
 	fireEverything(props3.parent)
 	H.check("patient: involuntary hold blocks discharge", fired3["discharge"] ~= true)
 	handle3.destroy()
+
+	-- a held action completes through its engine: risk assessment is 1000ms
+	local _, handle4, fired4 = mountMenu("PatientActionMenu", { role = "psychiatrist" })
+	local riskHold = handle4.holds["risk"]
+	H.check("patient: held rows expose their engines", riskHold ~= nil)
+	riskHold:begin()
+	riskHold:_advance(400)
+	H.check("patient: mid-hold nothing fires", fired4["risk"] ~= true)
+	riskHold:_advance(700)
+	H.check("patient: completed hold fires the action", fired4["risk"] == true)
+	-- early release SNAPS on rows (the web HoldRow resets; no decay)
+	local searchHold = handle4.holds["search"] -- psychiatrist lacks it
+	H.check("patient: role-gated engine absent", searchHold == nil)
+	handle4.destroy()
 end
 
 --------------------------------------------------------- interaction prompt --
